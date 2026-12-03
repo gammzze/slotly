@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Slotly.Application.Auth;
 using Slotly.Application.Auth.Dtos;
-using Slotly.Application.Exceptions;
+using Slotly.Application.Common;
 
 namespace Slotly.Api.Controllers;
 
@@ -11,10 +11,12 @@ namespace Slotly.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;
+    private readonly ICurrentUser _currentUser;
 
-    public AuthController(IAuthService auth)
+    public AuthController(IAuthService auth, ICurrentUser currentUser)
     {
         _auth = auth;
+        _currentUser = currentUser;
     }
 
     [HttpPost("register")]
@@ -23,6 +25,15 @@ public class AuthController : ControllerBase
         [FromBody] RegisterRequest request, CancellationToken ct)
     {
         var response = await _auth.RegisterCustomerAsync(request, ct);
+        return CreatedAtAction(nameof(Me), null, response);
+    }
+
+    [HttpPost("register-business")]
+    [AllowAnonymous]
+    public async Task<ActionResult<AuthResponse>> RegisterBusiness(
+        [FromBody] RegisterBusinessRequest request, CancellationToken ct)
+    {
+        var response = await _auth.RegisterBusinessAsync(request, ct);
         return CreatedAtAction(nameof(Me), null, response);
     }
 
@@ -55,12 +66,6 @@ public class AuthController : ControllerBase
     [Authorize]
     public async Task<ActionResult<CurrentUserDto>> Me(CancellationToken ct)
     {
-        var sub = User.FindFirst("sub")?.Value;
-        if (!Guid.TryParse(sub, out var userId))
-        {
-            throw new UnauthorizedException("Oturum geçersiz. Lütfen tekrar giriş yap.");
-        }
-
-        return Ok(await _auth.GetCurrentUserAsync(userId, ct));
+        return Ok(await _auth.GetCurrentUserAsync(_currentUser.RequireUserId(), ct));
     }
 }

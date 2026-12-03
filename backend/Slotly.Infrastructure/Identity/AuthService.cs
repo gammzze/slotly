@@ -4,6 +4,9 @@ using Slotly.Application.Auth;
 using Slotly.Application.Auth.Dtos;
 using Slotly.Application.Exceptions;
 using Slotly.Application.Security;
+using Slotly.Domain.Entities;
+using Slotly.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Slotly.Infrastructure.Identity;
 
@@ -15,17 +18,23 @@ public class AuthService : IAuthService
     private readonly ITokenService _tokens;
     private readonly IValidator<RegisterRequest> _registerValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
+    private readonly IValidator<RegisterBusinessRequest> _registerBusinessValidator;
+    private readonly AppDbContext _db;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
         ITokenService tokens,
         IValidator<RegisterRequest> registerValidator,
-        IValidator<LoginRequest> loginValidator)
+        IValidator<LoginRequest> loginValidator,
+        IValidator<RegisterBusinessRequest> registerBusinessValidator,
+        AppDbContext db)
     {
         _userManager = userManager;
         _tokens = tokens;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
+        _registerBusinessValidator = registerBusinessValidator;
+        _db = db;
     }
 
     public async Task<AuthResponse> RegisterCustomerAsync(RegisterRequest request, CancellationToken ct = default)
@@ -61,6 +70,81 @@ public class AuthService : IAuthService
         }
 
         return await BuildResponseAsync(user, ct);
+    }
+
+    public async Task<AuthResponse> RegisterBusinessAsync(
+        RegisterBusinessRequest request, CancellationToken ct = default)
+    {
+        await ValidateAsync(_registerBusinessValidator, request, ct);
+
+        var email = request.Email.Trim();
+        var slug = request.Slug.Trim().ToLowerInvariant();
+        var fullName = request.FullName.Trim();
+
+        if (await _userManager.FindByEmailAsync(email) is not null)
+        {
+            throw new ConflictException("Bu e-posta ile zaten bir hesap var.");
+        }
+
+        if (await _db.Tenants.AnyAsync(t => t.Slug == slug, ct))
+        {
+            throw new ConflictException("Bu sayfa adresi (slug) başka bir işletme tarafından kullanılıyor.");
+        }
+
+        // UserManager aynı AppDbContext'i kullandığı için Identity işlemleri de bu transaction'a dahil.
+        // Herhangi bir adım hata verirse using bloğu commit edilmemiş transaction'ı geri alır.
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        var tenant = new Tenant(request.BusinessName, slug, request.Category);
+        _db.Tenants.Add(tenant);
+        await _db.SaveChangesAsync(ct);
+
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            FullName = fullName,
+            PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim(),
+            TenantId = tenant.Id
+        };
+
+        var created = await _userManager.CreateAsync(user, request.Password);
+        if (!created.Succeeded)
+        {
+            throw new Application.Exceptions.ValidationException(ToErrors(created));
+        }
+
+        var roleResult = await _userManager.AddToRoleAsync(user, Roles.Owner);
+        if (!roleResult.Succeeded)
+        {
+            throw new InvalidOperationException("Kullanıcıya Owner rolü atanamadı.");
+        }
+
+        // Tek kişilik işletmelerde sahibi aynı zamanda hizmet veren kişidir;
+        // varsayılan çalışma saatleri bu çalışan kaydına bağlanır.
+        var ownerStaff = new Staff(tenant.Id, fullName) { UserId = user.Id };
+        _db.Staff.Add(ownerStaff);
+        _db.WorkingHours.AddRange(DefaultWorkingHours(tenant.Id, ownerStaff.Id));
+        await _db.SaveChangesAsync(ct);
+
+        await transaction.CommitAsync(ct);
+
+        return await BuildResponseAsync(user, ct);
+    }
+
+    /// <summary>Pazartesi-Cumartesi 09:00-18:00, 12:30-13:30 mola. Pazar kapalı.</summary>
+    public static IEnumerable<WorkingHour> DefaultWorkingHours(Guid tenantId, Guid staffId)
+    {
+        var days = new[]
+        {
+            DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday,
+            DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday
+        };
+
+        return days.Select(day => new WorkingHour(
+            tenantId, staffId, day,
+            new TimeOnly(9, 0), new TimeOnly(18, 0),
+            new TimeOnly(12, 30), new TimeOnly(13, 30)));
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
