@@ -8,6 +8,7 @@ using Slotly.Api.Middleware;
 using Microsoft.EntityFrameworkCore;
 using Slotly.Infrastructure.Persistence;
 using Slotly.Infrastructure;
+using Slotly.Api.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,12 +18,17 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.AddSlotlyRateLimiting(builder.Configuration);
+builder.Services.AddFrontendCors(builder.Configuration);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
@@ -49,9 +55,14 @@ if (app.Environment.IsDevelopment())
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
+// 401/403 gibi gövdesiz yanıtları da ProblemDetails olarak döndür.
+app.UseStatusCodePages();
 
 
 app.UseHttpsRedirection();
+
+app.UseCors(CorsExtensions.FrontendPolicy);
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
