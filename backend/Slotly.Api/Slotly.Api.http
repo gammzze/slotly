@@ -1,6 +1,74 @@
-@Slotly.Api_HostAddress = http://localhost:5090
+@host = http://localhost:5090
+@password = <Seed:DemoPassword değeri>
 
-GET {{Slotly.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Müşteri kaydı
+POST {{host}}/api/auth/register
+Content-Type: application/json
 
-###
+{
+  "fullName": "Deneme Müşteri",
+  "email": "deneme@example.com",
+  "password": "Deneme1234",
+  "phoneNumber": null
+}
+
+### İşletme kaydı (Owner + Tenant + varsayılan çalışma saatleri)
+POST {{host}}/api/auth/register-business
+Content-Type: application/json
+
+{
+  "fullName": "Deneme Sahibi",
+  "email": "sahip@example.com",
+  "password": "Deneme1234",
+  "phoneNumber": null,
+  "businessName": "Deneme Berber",
+  "slug": "deneme-berber",
+  "category": "Barber"
+}
+
+### Owner girişi
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "owner@ayse-guzellik.local",
+  "password": "{{password}}"
+}
+
+### Ben kimim?
+GET {{host}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.tokens.accessToken}}
+
+### Kendi işletmemin hizmetleri (StaffOrOwner)
+GET {{host}}/api/services
+Authorization: Bearer {{login.response.body.$.tokens.accessToken}}
+
+### Hizmet ekle (OwnerOnly)
+POST {{host}}/api/services
+Authorization: Bearer {{login.response.body.$.tokens.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Sakal Tıraşı",
+  "description": null,
+  "durationMinutes": 20,
+  "bufferMinutes": 5,
+  "price": 200
+}
+
+### Token yenile (rotation)
+POST {{host}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.$.tokens.refreshToken}}"
+}
+
+### Çıkış
+POST {{host}}/api/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.$.tokens.refreshToken}}"
+}

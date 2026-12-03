@@ -65,9 +65,7 @@ slotly/
 
 ## Nasıl çalıştırılır
 
-> Uygulama kodu henüz yok; bu bölüm haftalar ilerledikçe tamamlanacak.
-
-**Veritabanı (şu an çalışıyor):**
+**1. Veritabanı**
 
 ```bash
 cp .env.example .env     # .env içindeki parolayı kendine göre değiştir
@@ -75,7 +73,54 @@ docker compose up -d
 docker compose ps        # STATUS: healthy olana kadar bekle
 ```
 
-Backend ve frontend adımları Hafta 2 ve Hafta 6'da eklenecek.
+**2. Backend gizli ayarları (User Secrets, bir kez)**
+
+```bash
+cd backend/Slotly.Api
+dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost,1433;Database=SlotlyDb;User Id=sa;Password=<.env'deki parola>;TrustServerCertificate=True"
+dotnet user-secrets set "Jwt:SigningKey" "<en az 32 karakterlik rastgele anahtar>"
+dotnet user-secrets set "Seed:DemoPassword" "<demo kullanıcı parolası>"
+```
+
+**3. API**
+
+```bash
+cd backend
+dotnet run --project Slotly.Api
+```
+
+Development ortamında migration'lar ve demo veri otomatik uygulanır. API referansı: `http://localhost:5090/scalar`.
+Korumalı uç noktalar için `POST /api/auth/login` ile alınan `accessToken`'ı Scalar'daki Bearer alanına gir.
+
+Demo hesaplar (parola: `Seed:DemoPassword`): `owner@ayse-guzellik.local` (Owner), `customer@slotly.local` (Customer), `admin@slotly.local` (PlatformAdmin).
+
+**4. Testler**
+
+```bash
+cd backend
+dotnet test
+```
+
+`Slotly.IntegrationTests` Testcontainers ile geçici bir SQL Server konteyneri açar; Docker çalışıyor olmalı.
+
+Frontend adımları Hafta 6'da eklenecek.
+
+## Kimlik doğrulama ve yetkilendirme
+
+| Uç nokta | Erişim |
+|---|---|
+| `POST /api/auth/register` | Herkes (müşteri kaydı) |
+| `POST /api/auth/register-business` | Herkes: Owner + işletme + varsayılan çalışma saatleri tek transaction'da |
+| `POST /api/auth/login` | Herkes, IP başına dakikada 5 deneme; 5 yanlış parola hesabı 15 dk kilitler |
+| `POST /api/auth/refresh`, `/logout` | Refresh token ile; her yenilemede rotation, eski token tekrar kullanılırsa tüm oturum iptal |
+| `GET /api/auth/me` | Giriş yapmış herkes |
+| `GET /api/services` | `StaffOrOwner`: yalnızca kendi işletmesinin hizmetleri (tenant JWT'den) |
+| `POST /api/services` | `OwnerOnly` |
+
+- Access token 15 dk, refresh token 7 gün; refresh token DB'de yalnızca SHA-256 özetiyle saklanır.
+- Policy'ler: `OwnerOnly`, `StaffOrOwner`, `CustomerOnly`, `PlatformAdminOnly`.
+- Parola: en az 8 karakter, büyük/küçük harf ve rakam.
+- CORS yalnızca `Cors:AllowedOrigins` (varsayılan `http://localhost:3000`) için açık.
 
 ## Dokümantasyon
 
