@@ -11,15 +11,22 @@ public class ServiceCatalogService : IServiceCatalogService
 {
     private readonly IAppDbContext _db;
     private readonly IValidator<CreateServiceRequest> _createValidator;
+    private readonly ICurrentUser _currentUser;
 
-    public ServiceCatalogService(IAppDbContext db, IValidator<CreateServiceRequest> createValidator)
+    public ServiceCatalogService(
+        IAppDbContext db,
+        IValidator<CreateServiceRequest> createValidator,
+        ICurrentUser currentUser)
     {
         _db = db;
         _createValidator = createValidator;
+        _currentUser = currentUser;
     }
 
-    public async Task<IReadOnlyList<ServiceDto>> GetAllAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ServiceDto>> GetAllAsync(CancellationToken ct = default)
     {
+        var tenantId = _currentUser.RequireTenantId();
+
         return await _db.Services
             .AsNoTracking()
             .Where(s => s.TenantId == tenantId && !s.IsDeleted)
@@ -30,9 +37,12 @@ public class ServiceCatalogService : IServiceCatalogService
 
     public async Task<ServiceDto> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
+        var tenantId = _currentUser.RequireTenantId();
+
+        // Başka işletmenin kaydı 403 değil 404 döner: kaydın varlığı bile sızdırılmaz.
         var service = await _db.Services
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct)
+            .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId && !s.IsDeleted, ct)
             ?? throw new NotFoundException("Hizmet", id);
 
         return ToDto(service);
@@ -40,6 +50,8 @@ public class ServiceCatalogService : IServiceCatalogService
 
     public async Task<ServiceDto> CreateAsync(CreateServiceRequest request, CancellationToken ct = default)
     {
+        var tenantId = _currentUser.RequireTenantId();
+
         var validation = await _createValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
@@ -50,13 +62,13 @@ public class ServiceCatalogService : IServiceCatalogService
             throw new Exceptions.ValidationException(errors);
         }
 
-        var tenantExists = await _db.Tenants.AnyAsync(t => t.Id == request.TenantId && !t.IsDeleted, ct);
+        var tenantExists = await _db.Tenants.AnyAsync(t => t.Id == tenantId && !t.IsDeleted, ct);
         if (!tenantExists)
         {
-            throw new NotFoundException("İşletme", request.TenantId);
+            throw new NotFoundException("İşletme", tenantId);
         }
 
-        var service = new Service(request.TenantId, request.Name, request.DurationMinutes, request.Price)
+        var service = new Service(tenantId, request.Name, request.DurationMinutes, request.Price)
         {
             Description = request.Description,
             BufferMinutes = request.BufferMinutes

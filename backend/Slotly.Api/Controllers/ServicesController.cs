@@ -1,11 +1,17 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Slotly.Application.Security;
 using Slotly.Application.Services;
 using Slotly.Application.Services.Dtos;
 
 namespace Slotly.Api.Controllers;
 
+/// <summary>
+/// İşletme panelinden hizmet yönetimi. İşletme kimliği JWT'deki tenant_id claim'inden gelir.
+/// </summary>
 [ApiController]
 [Route("api/services")]
+[Authorize(Policy = Policies.StaffOrOwner)]
 public class ServicesController : ControllerBase
 {
     private readonly IServiceCatalogService _services;
@@ -15,12 +21,10 @@ public class ServicesController : ControllerBase
         _services = services;
     }
 
-    // GEÇİCİ: Hafta 3-4'te tenantId JWT'den alınacak, query parametresi kalkacak.
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ServiceDto>>> GetAll(
-        [FromQuery] Guid tenantId, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<ServiceDto>>> GetAll(CancellationToken ct)
     {
-        return Ok(await _services.GetAllAsync(tenantId, ct));
+        return Ok(await _services.GetAllAsync(ct));
     }
 
     [HttpGet("{id:guid}")]
@@ -30,6 +34,7 @@ public class ServicesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Policies.OwnerOnly)]
     public async Task<ActionResult<ServiceDto>> Create(
         [FromBody] CreateServiceRequest request, CancellationToken ct)
     {

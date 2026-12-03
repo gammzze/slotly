@@ -7,9 +7,6 @@ public class CreateServiceRequestValidator : AbstractValidator<CreateServiceRequ
 {
     public CreateServiceRequestValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty().WithMessage("İşletme kimliği zorunlu.");
-
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Hizmet adı boş olamaz.")
             .MaximumLength(150).WithMessage("Hizmet adı en fazla 150 karakter olabilir.");

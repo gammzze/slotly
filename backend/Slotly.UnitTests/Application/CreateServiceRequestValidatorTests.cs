@@ -8,7 +8,6 @@ public class CreateServiceRequestValidatorTests
     private readonly CreateServiceRequestValidator _validator = new();
 
     private static CreateServiceRequest Valid() => new(
-        TenantId: Guid.NewGuid(),
         Name: "Cilt Bakımı",
         Description: "Derin temizlik",
         DurationMinutes: 60,
@@ -102,13 +101,5 @@ public class CreateServiceRequestValidatorTests
         var result = _validator.Validate(Valid() with { BufferMinutes = minutes });
 
         Assert.Contains(result.Errors, e => e.PropertyName == "BufferMinutes");
-    }
-
-    [Fact]
-    public void Empty_tenant_id_fails()
-    {
-        var result = _validator.Validate(Valid() with { TenantId = Guid.Empty });
-
-        Assert.Contains(result.Errors, e => e.PropertyName == "TenantId");
     }
 }

@@ -2,6 +2,8 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Slotly.Api.Security;
+using Slotly.Application.Common;
 using Slotly.Application.Security;
 
 namespace Slotly.Api.Extensions;
@@ -34,7 +36,10 @@ public static class AuthenticationExtensions
                 };
             });
 
-        services.AddAuthorization();
+        services.AddAuthorization(AuthorizationPolicies.Configure);
+
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
 
         return services;
     }

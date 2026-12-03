@@ -1,7 +1,7 @@
 namespace Slotly.Application.Services.Dtos;
 
+// TenantId istemciden alınmaz; oturumdaki kullanıcının işletmesi kullanılır.
 public record CreateServiceRequest(
-    Guid TenantId,
     string Name,
     string? Description,
     int DurationMinutes,

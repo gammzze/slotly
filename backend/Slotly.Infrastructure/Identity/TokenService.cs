@@ -128,7 +128,7 @@ public class TokenService : ITokenService
 
         if (user.TenantId.HasValue)
         {
-            claims.Add(new Claim("tenant_id", user.TenantId.Value.ToString()));
+            claims.Add(new Claim(SlotlyClaimTypes.TenantId, user.TenantId.Value.ToString()));
         }
 
         claims.AddRange(user.Roles.Select(role => new Claim(ClaimTypes.Role, role)));

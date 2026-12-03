@@ -21,6 +21,7 @@ public class GlobalExceptionHandler : IExceptionHandler
         {
             NotFoundException ex => Create(StatusCodes.Status404NotFound, "Kayıt bulunamadı", ex.Message),
             UnauthorizedException ex => Create(StatusCodes.Status401Unauthorized, "Kimlik doğrulanamadı", ex.Message),
+            ForbiddenException ex => Create(StatusCodes.Status403Forbidden, "Yetkisiz işlem", ex.Message),
             ConflictException ex => Create(StatusCodes.Status409Conflict, "Çakışma", ex.Message),
             InvalidStateTransitionException ex => Create(StatusCodes.Status409Conflict, "Geçersiz durum geçişi", ex.Message),
             ValidationException ex => CreateValidation(ex),
