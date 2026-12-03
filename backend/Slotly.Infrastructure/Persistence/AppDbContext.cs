@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Slotly.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Slotly.Application.Common;
 using Slotly.Domain.Common;
@@ -5,7 +7,7 @@ using Slotly.Domain.Entities;
 
 namespace Slotly.Infrastructure.Persistence;
 
-public class AppDbContext : DbContext, IAppDbContext
+public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>, IAppDbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
@@ -22,7 +24,9 @@ public class AppDbContext : DbContext, IAppDbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        modelBuilder.ConfigureIdentityTables();
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
