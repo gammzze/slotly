@@ -47,9 +47,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 
-app.UseSerilogRequestLogging();
 
 app.UseHttpsRedirection();
 
