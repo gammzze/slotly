@@ -1,3 +1,5 @@
+using System.Text;
+using Slotly.Application.Security;
 using Slotly.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +36,15 @@ public static class DependencyInjection
             })
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AppDbContext>();
+
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.SigningKey) && Encoding.UTF8.GetByteCount(o.SigningKey) >= 32,
+                "Jwt:SigningKey eksik ya da 32 bayttan kısa. User Secrets veya ortam değişkeni ile tanımla.")
+            .ValidateOnStart();
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<ITokenService, TokenService>();
 
         services.AddScoped<Slotly.Application.Common.IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
