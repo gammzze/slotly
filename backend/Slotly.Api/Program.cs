@@ -36,7 +36,8 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+// "Testing": integration testleri (Testcontainers) kendi boş veritabanını migrate edip seed'ler.
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -73,3 +74,6 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check 
 app.MapControllers();
 
 app.Run();
+
+// WebApplicationFactory ile integration test yazabilmek için.
+public partial class Program;
