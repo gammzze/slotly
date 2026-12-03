@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Slotly.Domain\Slotly.Domain.csproj" />
     <ProjectReference Include="..\Slotly.Application\Slotly.Application.csproj" />
+    <ProjectReference Include="..\Slotly.Infrastructure\Slotly.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
